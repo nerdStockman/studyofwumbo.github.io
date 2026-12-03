@@ -189,6 +189,22 @@ function makeBar(label,value,scale,sub,color){
  const width=Math.min(100,Math.abs(value)/Math.max(scale,1e-12)*100);
  return `<div class="factor-row"><div class="factor-label"><span>${label}</span><strong>${value===null?'No grid':fmtSigned(value)}</strong></div><div class="signed-track"><span class="zero-line"></span>${value===null?'':`<span class="signed-fill" style="${value<0?'right:50%':'left:50%'};width:${width/2}%;background:${color}"></span>`}</div><small>${sub}</small></div>`;
 }
+function renderLesson(parts,g,reading){
+ const phi=lat*DEG,c=Math.cos(phi),s=Math.sin(phi)**2,normal=grav(lat),heightG=gravAt(lat,elevation),scale=mass/GP;
+ const n=(v,d=8)=>Number(v).toFixed(d),signed=v=>(v>=0?'+':'−')+n(Math.abs(v),6),put=(id,lines)=>{$(id).textContent=lines.join('\n');$(id).style.whiteSpace='pre-line'};
+ put('lessonInputs',[`Mass = ${mass} g  |  Latitude = ${lat}°  |  Longitude = ${lon}°  |  Height = ${elevation} m`,`φ = ${lat} × π/180 = ${n(phi,6)} rad`]);
+ put('lessonRef',[`gₚ = γ(90°, 0) = ${n(GP)} m/s²`,`C = ${mass} / ${n(GP)} = ${n(scale,6)} g per (m/s²)`]);
+ put('lessonSpin',[`ω = 7.292115 × 10⁻⁵ rad/s; a = 6,378,137 m`,`cos φ = ${n(c,6)}`,`r⊥ ≈ 6,378,137 × ${n(c,6)} = ${n(A*c,2)} m`,`a_c = ω² × r⊥ = ${n(OMEGA**2*A*c)} m/s²`,`Δg_rot = −${n(OMEGA**2*A*c)} × ${n(c,6)} = ${n(parts.spin)} m/s²`,`Δm_rot = ${n(scale,6)} × (${n(parts.spin)}) = ${signed(scale*parts.spin)} g`]);
+ const wrong=-(OMEGA**2)*A*c;
+ put('lessonWrong',[`Incorrect aligned-vector result: ${signed(scale*wrong)} g`,`Correct projected result: ${signed(scale*parts.spin)} g`,`Absolute error if other effects are held fixed: ${n(Math.abs(scale*(wrong-parts.spin)),6)} g`]);
+ put('lessonShape',[`sin²φ = ${n(s,6)}`,`γ(φ,0) = 9.7803253359 × (1 + 0.00193185265241 × ${n(s,6)}) / √(1 − 0.00669437999013 × ${n(s,6)})`,`γ(φ,0) = ${n(normal)} m/s²`,`Δg_shape = ${n(normal)} − ${n(GP)} − (${n(parts.spin)}) = ${n(parts.shape)} m/s²`,`Δm_shape = ${n(scale,6)} × (${n(parts.shape)}) = ${signed(scale*parts.shape)} g`]);
+ put('lessonAlt',[`h = ${elevation} m; a = ${A} m`,`H = ${n(1-2*elevation/A*(1+F+M-2*F*s)+3*elevation**2/A**2,10)}`,`γ(φ,h) = ${n(heightG)} m/s²`,`Δg_elev = ${n(heightG)} − ${n(normal)} = ${n(parts.alt)} m/s²`,`Δm_elev = ${n(scale,6)} × (${n(parts.alt)}) = ${signed(scale*parts.alt)} g`]);
+ put('lessonLocal',parts.local===null?['No valid grid value at this location (or correction disabled).','Local contribution = 0 g in the final sum.']:[`Interpolated disturbance = ${n(parts.local*1e5,3)} mGal`,`Δg_local = ${n(parts.local*1e5,3)} × 10⁻⁵ = ${n(parts.local)} m/s²`,`Δm_local = ${n(scale,6)} × (${n(parts.local)}) = ${signed(scale*parts.local)} g`]);
+ put('lessonTotal',[`g = ${n(GP)} + (${n(parts.spin)}) + (${n(parts.shape)}) + (${n(parts.alt)}) + (${n(parts.local??0)})`,`g = ${n(g)} m/s²`]);
+ put('lessonReading',[`m_app = ${mass} × ${n(g)} / ${n(GP)}`,`m_app = ${n(reading,6)} g`]);
+ put('lessonCheck',[`m_app = ${mass} ${signed(scale*parts.spin)} ${signed(scale*parts.shape)} ${signed(scale*parts.alt)} ${signed(scale*(parts.local??0))}`,`m_app ≈ ${n(reading,6)} g (same result, subject to rounding)`]);
+ put('lessonPercent',[`P = (${n(reading,6)} / ${mass} − 1) × 100%`,`P = ${n(100*(g/GP-1),5)}%`]);
+}
 function render(){
  const parts=contributions(lat,elevation,lon),g0=gravAt(lat,elevation),corr=parts.local??0,g=g0+corr;
  const scale=mass/GP,reading=mass*g/GP,spin=scale*parts.spin,shape=scale*parts.shape,alt=scale*parts.alt,local=parts.local===null?null:scale*parts.local;
@@ -206,6 +222,7 @@ function render(){
  const left=50+min/extreme*48,right=50+max/extreme*48;
  return `<div class="range-row"><div class="range-head"><strong>${label}</strong><span>${fmtSigned(min)} to ${fmtSigned(max)}</span></div><div class="range-track"><span class="range-zero"></span><span class="range-fill" style="left:${left}%;width:${Math.max(1,right-left)}%;background:${color}"></span></div><small>${note}</small></div>`;
  }).join('');
+ renderLesson(parts,g,reading);
  drawGlobe();drawPlot();
 }
 const globe=$('globe'),tip=$('cityTooltip');

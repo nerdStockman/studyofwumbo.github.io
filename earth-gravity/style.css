@@ -213,3 +213,6 @@ input[type=range] {
 .intro-effects { margin: 0 0 16px; padding-left: 24px; text-align: left; }
 .intro-effects li { margin: 5px 0; }
 .intro-effects strong { color: #e0c3ff; font-weight: 600; }
+.lesson h3{color:#e0c3ff;font-size:16px;font-weight:600;margin:26px 0 8px;border-top:1px solid #ffffff18;padding-top:18px}.lesson .equation{text-align:left;font-variant-numeric:tabular-nums;line-height:1.85;overflow-wrap:anywhere;margin:10px 0}.lesson-diagram{display:block;width:100%;max-width:600px;margin:12px auto;background:#171127;border-radius:10px}.lesson-diagram text{font:12px system-ui;fill:#d7cbe9}.lesson-diagram text[fill]{fill:inherit}.lesson-diagram text[fill="#fa9edc"]{fill:#fa9edc}.lesson-diagram text[fill="#facc15"]{fill:#facc15}.lesson-diagram text[fill="#7dd3fc"]{fill:#7dd3fc}
+
+.lesson h4{font-size:14px;color:#e0c3ff;margin:20px 0 8px}.lesson .equation[id]{background:#171327;border-left:3px solid #7dd3fc}.lesson .equation:not([id]){border-left:3px solid #b66dff}.lesson .equation small{color:#b9b3d0;font-size:12px}
