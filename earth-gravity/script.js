@@ -72,13 +72,14 @@ function contributions(phi,h,lambda){
  const disturbance=gravityGrid?gridSample(phi,lambda):null;
  return {spin,shape,alt,local:disturbance===null?null:disturbance*1e-5};
 }
-const ref=()=>({lat:clamp(Number($('refLat').value),-90,90),lon:clamp(Number($('refLon').value),-180,180),h:clamp(Number($('refHeight').value),-500,10000)});
+let reference={lat:90,lon:0,h:0};
+const ref=()=>reference;
 const refParts=()=>{const r=ref();return contributions(r.lat,r.h,r.lon)};
 const refG=()=>{const r=ref();return gravAt(r.lat,r.h)+(refParts().local??0)};
 for(const [name] of CITIES){const opt=document.createElement('option');opt.value=opt.textContent=name;$('refCity').appendChild(opt)}
-function setRef(p,l,h){$('refLat').value=p;$('refLon').value=l;$('refHeight').value=h;render()}
+function setRef(p,l,h){reference={lat:p,lon:l,h};$('refLat').value=p;$('refLon').value=l;$('refHeight').value=h;render()}
 $('refCity').addEventListener('change',()=>{const v=$('refCity').value,c=CITIES.find(c=>c[0]===v);if(c)setRef(c[1],c[2],c[3]);else if(v==='pole')setRef(90,0,0)});
-for(const id of ['refLat','refLon','refHeight'])$(id).addEventListener('input',()=>{$('refCity').value='';render()});
+
 function gridSample(phi,lambda){
  if(!gravityGrid)return null;
  const {lats,lons,values}=gravityGrid,latStep=lats[1]-lats[0],lonStep=lons[1]-lons[0];
@@ -128,10 +129,20 @@ function syncCity(){const found=CITIES.find(c=>Math.abs(c[1]-lat)<.051&&Math.abs
 let lat=35.7,lon=-105.9,mass=100,elevation=2134,viewLon=lon,viewLat=18,drag=null;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function setCoords(a,b){lat=clamp(a,-90,90);lon=clamp(b,-180,180);$('latNum').value=Number(lat.toFixed(6));$('lonNum').value=Number(lon.toFixed(6));viewLon=lon;syncCity();render()}
-for(const key of ['lat','lon']){const num=$(key+'Num');for(const el of [num])el.addEventListener('input',()=>{const n=Number(el.value);if(!Number.isFinite(n))return;setCoords(key==='lat'?n:lat,key==='lon'?n:lon)})}
 function setElevation(v,shouldRender=true){elevation=clamp(v,-500,10000);$('elevationNum').value=elevation;if(shouldRender)render()}
-for(const el of [$('elevationNum')])el.addEventListener('input',()=>{const n=Number(el.value);if(Number.isFinite(n))setElevation(n)});
-$('mass').addEventListener('input',()=>{const n=Number($('mass').value);if(Number.isFinite(n)&&n>0){mass=n;render()}});
+// Keep the editable string separate from the last valid numeric state.
+function bindNumeric(id,min,max,get,set){
+ const el=$(id);
+ function parse(){const raw=el.value.trim().replace('−','-').replace(',','.');if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw))return null;const n=Number(raw);return Number.isFinite(n)?n:null}
+ el.addEventListener('input',()=>{const n=parse();if(n!==null&&n>=min&&n<=max)set(n)});
+ el.addEventListener('blur',()=>{const n=parse();if(n!==null){const v=clamp(n,min,max);if(v!==get())set(v)}el.value=String(get())});
+ el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}});
+}
+for(const [id,key,min,max] of [['refLat','lat',-90,90],['refLon','lon',-180,180],['refHeight','h',-500,10000]])bindNumeric(id,min,max,()=>reference[key],n=>{reference[key]=n;$('refCity').value='';render()});
+bindNumeric('latNum',-90,90,()=>lat,n=>{lat=n;syncCity();render()});
+bindNumeric('lonNum',-180,180,()=>lon,n=>{lon=n;viewLon=n;syncCity();render()});
+bindNumeric('elevationNum',-500,10000,()=>elevation,n=>{elevation=n;render()});
+bindNumeric('mass',0.000001,Infinity,()=>mass,n=>{mass=n;render()});
 
 function setup(canvas){const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=rect.width,h=rect.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return {ctx,w,h}}
 function spherePoint(phi,lambda){const p=phi*DEG,l=(lambda-viewLon)*DEG,v=viewLat*DEG;const x=Math.cos(p)*Math.sin(l),y=Math.sin(p)*Math.cos(v)-Math.cos(p)*Math.cos(l)*Math.sin(v),z=Math.sin(p)*Math.sin(v)+Math.cos(p)*Math.cos(l)*Math.cos(v);return {x,y,z}}
