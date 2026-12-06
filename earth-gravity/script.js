@@ -130,13 +130,17 @@ let lat=35.7,lon=-105.9,mass=100,elevation=2134,viewLon=lon,viewLat=18,drag=null
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function setCoords(a,b){lat=clamp(a,-90,90);lon=clamp(b,-180,180);$('latNum').value=Number(lat.toFixed(6));$('lonNum').value=Number(lon.toFixed(6));viewLon=lon;syncCity();render()}
 function setElevation(v,shouldRender=true){elevation=clamp(v,-500,10000);$('elevationNum').value=elevation;if(shouldRender)render()}
-// Keep the editable string separate from the last valid numeric state.
+// Commit only on blur or Enter; never parse, clamp, render or rewrite during typing.
 function bindNumeric(id,min,max,get,set){
  const el=$(id);
- function parse(){const raw=el.value.trim().replace('−','-').replace(',','.');if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw))return null;const n=Number(raw);return Number.isFinite(n)?n:null}
- el.addEventListener('input',()=>{const n=parse();if(n!==null&&n>=min&&n<=max)set(n)});
- el.addEventListener('blur',()=>{const n=parse();if(n!==null){const v=clamp(n,min,max);if(v!==get())set(v)}el.value=String(get())});
- el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}});
+ function commit(){
+  const raw=el.value.trim().replace(/−/g,'-').replace(',','.');
+  const n=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)?Number(raw):NaN;
+  if(Number.isFinite(n)&&n>=min&&n<=max){if(n!==get())set(n);el.value=String(get());}
+  else {el.value=String(get()); if(raw!=='') {el.setCustomValidity('Enter a valid number'+(Number.isFinite(max)?' between '+min+' and '+max: ' of at least '+min)+'.');el.reportValidity();el.setCustomValidity('');}}
+ }
+ el.addEventListener('blur',commit);
+ el.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el.blur()}});
 }
 for(const [id,key,min,max] of [['refLat','lat',-90,90],['refLon','lon',-180,180],['refHeight','h',-500,10000]])bindNumeric(id,min,max,()=>reference[key],n=>{reference[key]=n;$('refCity').value='';render()});
 bindNumeric('latNum',-90,90,()=>lat,n=>{lat=n;syncCity();render()});
