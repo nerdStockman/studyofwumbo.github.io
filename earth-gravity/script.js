@@ -11,9 +11,9 @@ const CITIES=[
   ['Anchorage',61.2181,-149.9003,31],
   ['Auckland',-36.8485,174.7633,43],
   ['Bangkok',13.7563,100.5018,2],
+  ['Bay St. Louis, MS',30.3088,-89.3300,7],
   ['Beijing',39.9042,116.4074,44],
   ['Berlin',52.52,13.405,34],
-  ['Biloxi, MS',30.396,-88.8853,6],
   ['Bogotá',4.711,-74.0721,2640],
   ['Buenos Aires',-34.6037,-58.3816,25],
   ['Cairo',30.0444,31.2357,23],
@@ -23,6 +23,7 @@ const CITIES=[
   ['Denver',39.7392,-104.9903,1609],
   ['Dubai',25.2048,55.2708,16],
   ['Honolulu',21.3099,-157.8581,6],
+  ['Huntsville, AL',34.7304,-86.5861,193],
   ['Istanbul',41.0082,28.9784,39],
   ['Jakarta',-6.2088,106.8456,8],
   ['Johannesburg',-26.2041,28.0473,1753],
@@ -48,6 +49,7 @@ const CITIES=[
   ['Santiago',-33.4489,-70.6693,520],
   ['Shanghai',31.2304,121.4737,4],
   ['Singapore',1.3521,103.8198,15],
+  ['Starkville, MS',33.4504,-88.8184,102],
   ['Sydney',-33.8688,151.2093,58],
   ['Tokyo',35.6762,139.6503,40],
   ['Toronto',43.6532,-79.3832,76],
@@ -70,6 +72,13 @@ function contributions(phi,h,lambda){
  const disturbance=gravityGrid?gridSample(phi,lambda):null;
  return {spin,shape,alt,local:disturbance===null?null:disturbance*1e-5};
 }
+const ref=()=>({lat:clamp(Number($('refLat').value),-90,90),lon:clamp(Number($('refLon').value),-180,180),h:clamp(Number($('refHeight').value),-500,10000)});
+const refParts=()=>{const r=ref();return contributions(r.lat,r.h,r.lon)};
+const refG=()=>{const r=ref();return gravAt(r.lat,r.h)+(refParts().local??0)};
+for(const [name] of CITIES){const opt=document.createElement('option');opt.value=opt.textContent=name;$('refCity').appendChild(opt)}
+function setRef(p,l,h){$('refLat').value=p;$('refLon').value=l;$('refHeight').value=h;render()}
+$('refCity').addEventListener('change',()=>{const v=$('refCity').value,c=CITIES.find(c=>c[0]===v);if(c)setRef(c[1],c[2],c[3]);else if(v==='pole')setRef(90,0,0)});
+for(const id of ['refLat','refLon','refHeight'])$(id).addEventListener('input',()=>{$('refCity').value='';render()});
 function gridSample(phi,lambda){
  if(!gravityGrid)return null;
  const {lats,lons,values}=gravityGrid,latStep=lats[1]-lats[0],lonStep=lons[1]-lons[0];
@@ -118,11 +127,11 @@ $('heatToggle').addEventListener('change',render);
 function syncCity(){const found=CITIES.find(c=>Math.abs(c[1]-lat)<.051&&Math.abs(c[2]-lon)<.051);citySelect.value=found?found[0]:''}
 let lat=35.7,lon=-105.9,mass=100,elevation=2134,viewLon=lon,viewLat=18,drag=null;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-function setCoords(a,b){lat=clamp(a,-90,90);lon=clamp(b,-180,180);$('lat').value=$('latNum').value=lat.toFixed(1);$('lon').value=$('lonNum').value=lon.toFixed(1);viewLon=lon;syncCity();render()}
-for(const key of ['lat','lon']){const range=$(key),num=$(key+'Num');for(const el of [range,num])el.addEventListener('input',()=>{const n=Number(el.value);if(!Number.isFinite(n))return;setCoords(key==='lat'?n:lat,key==='lon'?n:lon)})}
-function setElevation(v,shouldRender=true){elevation=clamp(v,-500,10000);$('elevation').value=clamp(elevation,-500,5000);$('elevationNum').value=elevation;if(shouldRender)render()}
-for(const el of [$('elevation'),$('elevationNum')])el.addEventListener('input',()=>{const n=Number(el.value);if(Number.isFinite(n))setElevation(n)});
-$('mass').addEventListener('input',()=>{const n=Number($('mass').value);if(Number.isFinite(n)&&n>=0){mass=n;render()}});
+function setCoords(a,b){lat=clamp(a,-90,90);lon=clamp(b,-180,180);$('latNum').value=Number(lat.toFixed(6));$('lonNum').value=Number(lon.toFixed(6));viewLon=lon;syncCity();render()}
+for(const key of ['lat','lon']){const num=$(key+'Num');for(const el of [num])el.addEventListener('input',()=>{const n=Number(el.value);if(!Number.isFinite(n))return;setCoords(key==='lat'?n:lat,key==='lon'?n:lon)})}
+function setElevation(v,shouldRender=true){elevation=clamp(v,-500,10000);$('elevationNum').value=elevation;if(shouldRender)render()}
+for(const el of [$('elevationNum')])el.addEventListener('input',()=>{const n=Number(el.value);if(Number.isFinite(n))setElevation(n)});
+$('mass').addEventListener('input',()=>{const n=Number($('mass').value);if(Number.isFinite(n)&&n>0){mass=n;render()}});
 
 function setup(canvas){const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=rect.width,h=rect.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return {ctx,w,h}}
 function spherePoint(phi,lambda){const p=phi*DEG,l=(lambda-viewLon)*DEG,v=viewLat*DEG;const x=Math.cos(p)*Math.sin(l),y=Math.sin(p)*Math.cos(v)-Math.cos(p)*Math.cos(l)*Math.sin(v),z=Math.sin(p)*Math.sin(v)+Math.cos(p)*Math.cos(l)*Math.cos(v);return {x,y,z}}
@@ -181,42 +190,48 @@ drawCoastlines();
 for(let p=-75;p<=75;p+=15){const a=[];for(let l=-180;l<=180;l+=1)a.push([p,l]);curve(a,'#8cb6e02b')}
 for(let l=-180;l<180;l+=15){const a=[];for(let p=-90;p<=90;p+=1)a.push([p,l]);curve(a,'#8cb6e02b')}
 const equator=[];for(let l=-180;l<=180;l++)equator.push([0,l]);curve(equator,'#b66dff88',1.5);
-function pin(p,l,color,label){const q=spherePoint(p,l);if(q.z<0)return;const x=cx+q.x*R,y=cy-q.y*R;c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.fillStyle=color;c.shadowBlur=14;c.shadowColor=color;c.fill();c.shadowBlur=0;c.strokeStyle='#08091b';c.lineWidth=2;c.stroke();c.font='12px system-ui';c.fillStyle='#fff';c.fillText(label,x+12,y-10)}pin(90,0,'#7dd3fc','North Pole');for(const city of CITIES){const q=spherePoint(city[1],city[2]);if(q.z<=0)continue;const px=cx+q.x*R,py=cy-q.y*R;cityPins.push({name:city[0],lat:city[1],lon:city[2],x:px,y:py});c.beginPath();c.arc(px,py,3.5,0,2*Math.PI);c.fillStyle='#fa9edc';c.shadowColor='#fa9edc';c.shadowBlur=8;c.fill();c.shadowBlur=0;}
+function pin(p,l,color,label){const q=spherePoint(p,l);if(q.z<0)return;const x=cx+q.x*R,y=cy-q.y*R;c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.fillStyle=color;c.shadowBlur=14;c.shadowColor=color;c.fill();c.shadowBlur=0;c.strokeStyle='#08091b';c.lineWidth=2;c.stroke();c.font='12px system-ui';c.fillStyle='#fff';c.fillText(label,x+12,y-10)}pin(ref().lat,ref().lon,'#7dd3fc','Reference');for(const city of CITIES){const q=spherePoint(city[1],city[2]);if(q.z<=0)continue;const px=cx+q.x*R,py=cy-q.y*R;cityPins.push({name:city[0],lat:city[1],lon:city[2],x:px,y:py});c.beginPath();c.arc(px,py,3.5,0,2*Math.PI);c.fillStyle='#fa9edc';c.shadowColor='#fa9edc';c.shadowBlur=8;c.fill();c.shadowBlur=0;}
 pin(lat,lon,'#facc15',`${lat.toFixed(1)}°, ${lon.toFixed(1)}°`);
 c.fillStyle='#b9b3d0';c.font='12px system-ui';c.fillText('WGS84 reference Earth · schematic globe',14,h-15)}
-function drawPlot(){const {ctx:c,w,h}=setup($('plot'));const left=75,right=22,top=22,bottom=48,pw=w-left-right,ph=h-top-bottom;const value=p=>mass*((gravAt(p,elevation)+(gravityGrid?(gridSample(p,lon)??0)*1e-5:0))/GP-1);const vals=[];for(let p=-90;p<=90;p+=2)vals.push(value(p));const low=Math.min(...vals),high=Math.max(...vals),span=Math.max(1e-8,high-low),pad=span*.12;const ymin=low-pad,ymax=high+pad;const X=p=>left+(p+90)/180*pw,Y=v=>top+(ymax-v)/(ymax-ymin)*ph;c.clearRect(0,0,w,h);c.font='12px system-ui';c.textAlign='right';for(let i=0;i<=4;i++){const v=ymin+(ymax-ymin)*i,y=Y(v);c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.strokeStyle='#ffffff18';c.stroke();c.fillStyle='#b9b3d0';c.fillText(v.toPrecision(3),left-9,y+4)}c.textAlign='center';for(let p=-90;p<=90;p+=30){const x=X(p);c.fillStyle='#b9b3d0';c.fillText(`${p}°`,x,h-bottom+22)}c.fillText('Geodetic latitude',left+pw/2,h-8);c.save();c.translate(15,top+ph/2);c.rotate(-Math.PI/2);c.fillText('Δ apparent weight (g)',0,0);c.restore();c.beginPath();for(let p=-90;p<=90;p++){const x=X(p),y=Y(value(p));p===-90?c.moveTo(x,y):c.lineTo(x,y)}c.strokeStyle='#b66dff';c.lineWidth=3;c.stroke();const x=X(lat),y=Y(value(lat));c.setLineDash([5,5]);c.strokeStyle='#facc1566';c.beginPath();c.moveTo(x,top);c.lineTo(x,h-bottom);c.stroke();c.setLineDash([]);c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle='#facc15';c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.stroke()}
+function drawPlot(){const {ctx:c,w,h}=setup($('plot'));const left=75,right=22,top=22,bottom=48,pw=w-left-right,ph=h-top-bottom;const value=p=>mass*((gravAt(p,elevation)+(gravityGrid?(gridSample(p,lon)??0)*1e-5:0))/refG()-1);const vals=[];for(let p=-90;p<=90;p+=2)vals.push(value(p));const low=Math.min(...vals),high=Math.max(...vals),span=Math.max(1e-8,high-low),pad=span*.12;const ymin=low-pad,ymax=high+pad;const X=p=>left+(p+90)/180*pw,Y=v=>top+(ymax-v)/(ymax-ymin)*ph;c.clearRect(0,0,w,h);c.font='12px system-ui';c.textAlign='right';for(let i=0;i<=4;i++){const v=ymin+(ymax-ymin)*i,y=Y(v);c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.strokeStyle='#ffffff18';c.stroke();c.fillStyle='#b9b3d0';c.fillText(v.toPrecision(3),left-9,y+4)}c.textAlign='center';for(let p=-90;p<=90;p+=30){const x=X(p);c.fillStyle='#b9b3d0';c.fillText(`${p}°`,x,h-bottom+22)}c.fillText('Geodetic latitude',left+pw/2,h-8);c.save();c.translate(15,top+ph/2);c.rotate(-Math.PI/2);c.fillText('Δ apparent weight (g)',0,0);c.restore();c.beginPath();for(let p=-90;p<=90;p++){const x=X(p),y=Y(value(p));p===-90?c.moveTo(x,y):c.lineTo(x,y)}c.strokeStyle='#b66dff';c.lineWidth=3;c.stroke();const x=X(lat),y=Y(value(lat));c.setLineDash([5,5]);c.strokeStyle='#facc1566';c.beginPath();c.moveTo(x,top);c.lineTo(x,h-bottom);c.stroke();c.setLineDash([]);c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle='#facc15';c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.stroke()}
 function makeBar(label,value,scale,sub,color){
  const width=Math.min(100,Math.abs(value)/Math.max(scale,1e-12)*100);
  return `<div class="factor-row"><div class="factor-label"><span>${label}</span><strong>${value===null?'No grid':fmtSigned(value)}</strong></div><div class="signed-track"><span class="zero-line"></span>${value===null?'':`<span class="signed-fill" style="${value<0?'right:50%':'left:50%'};width:${width/2}%;background:${color}"></span>`}</div><small>${sub}</small></div>`;
 }
 function renderLesson(parts,g,reading){
- const phi=lat*DEG,c=Math.cos(phi),s=Math.sin(phi)**2,normal=grav(lat),heightG=gravAt(lat,elevation),scale=mass/GP;
+ const phi=lat*DEG,c=Math.cos(phi),s=Math.sin(phi)**2,normal=grav(lat),heightG=gravAt(lat,elevation),scale=mass/refG();
  const n=(v,d=8)=>Number(v).toFixed(d),signed=v=>(v>=0?'+':'−')+n(Math.abs(v),6),put=(id,lines)=>{$(id).textContent=lines.join('\n');$(id).style.whiteSpace='pre-line'};
  put('lessonInputs',[`Mass = ${mass} g  |  Latitude = ${lat}°  |  Longitude = ${lon}°  |  Height = ${elevation} m`,`φ = ${lat} × π/180 = ${n(phi,6)} rad`]);
- put('lessonRef',[`gₚ = γ(90°, 0) = ${n(GP)} m/s²`,`C = ${mass} / ${n(GP)} = ${n(scale,6)} g per (m/s²)`]);
+ put('lessonRef',[`g₁ = ${n(refG())} m/s²`,`gₚ (intermediate polar baseline) = ${n(GP)} m/s²`,`C = ${mass} / ${n(refG())} = ${n(scale,6)} g per (m/s²)`]);
  put('lessonSpin',[`ω = 7.292115 × 10⁻⁵ rad/s; a = 6,378,137 m`,`cos φ = ${n(c,6)}`,`r⊥ ≈ 6,378,137 × ${n(c,6)} = ${n(A*c,2)} m`,`a_c = ω² × r⊥ = ${n(OMEGA**2*A*c)} m/s²`,`Δg_rot = −${n(OMEGA**2*A*c)} × ${n(c,6)} = ${n(parts.spin)} m/s²`,`Δm_rot = ${n(scale,6)} × (${n(parts.spin)}) = ${signed(scale*parts.spin)} g`]);
  const wrong=-(OMEGA**2)*A*c;
  put('lessonWrong',[`Incorrect aligned-vector result: ${signed(scale*wrong)} g`,`Correct projected result: ${signed(scale*parts.spin)} g`,`Absolute error if other effects are held fixed: ${n(Math.abs(scale*(wrong-parts.spin)),6)} g`]);
  put('lessonShape',[`sin²φ = ${n(s,6)}`,`γ(φ,0) = 9.7803253359 × (1 + 0.00193185265241 × ${n(s,6)}) / √(1 − 0.00669437999013 × ${n(s,6)})`,`γ(φ,0) = ${n(normal)} m/s²`,`Δg_shape = ${n(normal)} − ${n(GP)} − (${n(parts.spin)}) = ${n(parts.shape)} m/s²`,`Δm_shape = ${n(scale,6)} × (${n(parts.shape)}) = ${signed(scale*parts.shape)} g`]);
  put('lessonAlt',[`h = ${elevation} m; a = ${A} m`,`H = ${n(1-2*elevation/A*(1+F+M-2*F*s)+3*elevation**2/A**2,10)}`,`γ(φ,h) = ${n(heightG)} m/s²`,`Δg_elev = ${n(heightG)} − ${n(normal)} = ${n(parts.alt)} m/s²`,`Δm_elev = ${n(scale,6)} × (${n(parts.alt)}) = ${signed(scale*parts.alt)} g`]);
  put('lessonLocal',parts.local===null?['No valid grid value at this location (or correction disabled).','Local contribution = 0 g in the final sum.']:[`Interpolated disturbance = ${n(parts.local*1e5,3)} mGal`,`Δg_local = ${n(parts.local*1e5,3)} × 10⁻⁵ = ${n(parts.local)} m/s²`,`Δm_local = ${n(scale,6)} × (${n(parts.local)}) = ${signed(scale*parts.local)} g`]);
- put('lessonTotal',[`g = ${n(GP)} + (${n(parts.spin)}) + (${n(parts.shape)}) + (${n(parts.alt)}) + (${n(parts.local??0)})`,`g = ${n(g)} m/s²`]);
- put('lessonReading',[`m_app = ${mass} × ${n(g)} / ${n(GP)}`,`m_app = ${n(reading,6)} g`]);
- put('lessonCheck',[`m_app = ${mass} ${signed(scale*parts.spin)} ${signed(scale*parts.shape)} ${signed(scale*parts.alt)} ${signed(scale*(parts.local??0))}`,`m_app ≈ ${n(reading,6)} g (same result, subject to rounding)`]);
- put('lessonPercent',[`P = (${n(reading,6)} / ${mass} − 1) × 100%`,`P = ${n(100*(g/GP-1),5)}%`]);
+ const rp=refParts(), dif=['spin','shape','alt','local'].map(k=>(parts[k]??0)-(rp[k]??0));
+ put('lessonTotal',[...['Rotation','Shape','Elevation','Local gravity'].map((label,i)=>`${label}: ${n(parts[['spin','shape','alt','local'][i]]??0)} − (${n(rp[['spin','shape','alt','local'][i]]??0)}) = ${n(dif[i])} m/s²`),`g₂ = ${n(refG())} + (${dif.map(v=>n(v)).join(') + (')}) = ${n(g)} m/s²`]);
+ put('lessonReading',[`m₂ = ${mass} × ${n(g)} / ${n(refG())} = ${n(reading,6)} g`]);
+ put('lessonCheck',[`m₂ = ${mass} + ${n(scale,6)} × (${dif.map(v=>n(v)).join(' + ')}) = ${n(reading,6)} g`]);
+ put('lessonPercent',[`P = (${n(reading,6)} / ${mass} − 1) × 100%`,`P = ${n(100*(g/refG()-1),5)}%`]);
 }
 function render(){
  const parts=contributions(lat,elevation,lon),g0=gravAt(lat,elevation),corr=parts.local??0,g=g0+corr;
- const scale=mass/GP,reading=mass*g/GP,spin=scale*parts.spin,shape=scale*parts.shape,alt=scale*parts.alt,local=parts.local===null?null:scale*parts.local;
- $('weight').textContent=reading.toFixed(6)+' g';$('weightPct').textContent='('+(100*(g/GP-1)>=0?'+':'')+(100*(g/GP-1)).toFixed(5)+'%)';
+ const scale=mass/refG(),reading=mass*g/refG(),spin=scale*(parts.spin-refParts().spin),shape=scale*(parts.shape-refParts().shape),alt=scale*(parts.alt-refParts().alt),local=gravityGrid?scale*((parts.local??0)-(refParts().local??0)):null;
+ const r=ref(), describe=(p,l,h,name)=>`${name?name+' · ':''}${p.toFixed(4)}°, ${l.toFixed(4)}° · ${h} m`;
+ $('refLocation').textContent=describe(r.lat,r.lon,r.h,$('refCity').selectedOptions[0]?.value?$('refCity').selectedOptions[0].textContent:'');
+ $('targetLocation').textContent=describe(lat,lon,elevation,citySelect.value);
+ $('refReading').textContent=mass.toFixed(6)+' g';$('weightDelta').textContent=fmtSigned(reading-mass);
+ $('weight').textContent=reading.toFixed(6)+' g';$('weightPct').textContent='('+(100*(g/refG()-1)>=0?'+':'')+(100*(g/refG()-1)).toFixed(5)+'%)';
  $('resultStatus').textContent=gravityGrid?(local===null?'WGS84 only at this point · outside loaded gravity grid':`WGS84 + ${gravityGrid.filename} · interpolated gravity disturbance`):'WGS84 normal gravity · local gravity not included (no grid loaded)';
  const bars=[['Earth’s rotation (centrifugal)',spin,'Reduced effective gravity away from the poles','#b66dff'],['Oblate Earth (shape)',shape,'Remaining latitude-dependent contribution','#7dd3fc'],['Elevation',alt,`${elevation.toLocaleString()} m above reference ellipsoid`,'#facc15'],['Local gravity disturbance',local,gravityGrid?'Interpolated from EGM2008 gravity disturbance grid':'Local correction disabled','#fa9edc']];
  const barScale=Math.max(...bars.map(b=>Math.abs(b[1]??0)),1e-10);
  $('factorBars').innerHTML=bars.map(b=>makeBar(b[0],b[1],barScale,b[2],b[3])).join('');
- const spinRange=[scale*spinG(0),0],shapeRange=[scale*(grav(0)-GP-spinG(0)),0];
- const altSamples=[];for(let p=-90;p<=90;p+=5)for(const h of [-500,10000])altSamples.push(scale*(gravAt(p,h)-grav(p)));
+ const polarScale=mass/GP;
+ const spinRange=[polarScale*spinG(0),0],shapeRange=[polarScale*(grav(0)-GP-spinG(0)),0];
+ const altSamples=[];for(let p=-90;p<=90;p+=5)for(const h of [-500,10000])altSamples.push(polarScale*(gravAt(p,h)-grav(p)));
  const ranges=[['Rotation',spinRange,'Across all latitudes','#b66dff'],['Oblateness',shapeRange,'Across all latitudes','#7dd3fc'],['Elevation',[Math.min(...altSamples),Math.max(...altSamples)],'−500 to 10,000 m','#facc15']];
- if(gravityGrid)ranges.push(['Local gravity',[scale*gravityGrid.min*1e-5,scale*gravityGrid.max*1e-5],'Extrema of loaded grid','#fa9edc']);
+ if(gravityGrid)ranges.push(['Local gravity',[polarScale*gravityGrid.min*1e-5,polarScale*gravityGrid.max*1e-5],'Extrema of loaded grid','#fa9edc']);
  const extreme=Math.max(...ranges.flatMap(r=>r[1].map(Math.abs)),1e-10);
  $('rangeBars').innerHTML=ranges.map(([label,[min,max],note,color])=>{
  const left=50+min/extreme*48,right=50+max/extreme*48;
